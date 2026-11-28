@@ -242,12 +242,13 @@ function applyLineup(match, phase, validIds){
   saveState(); render();
 }
 
-function openNewMatchModal(){
+function openNewMatchModal(opts){
   if(playersOfCategory(activeCategory).length===0){
     showToast('Añade jugadores a esta categoría primero');
     return;
   }
-  modal = {type:'newMatch', data:{date:new Date().toISOString().slice(0,10), rival:'', venue:'Local', tipo:'Liga'}};
+  const postMatch = !!(opts && opts.postMatch);
+  modal = {type:'newMatch', data:{date:new Date().toISOString().slice(0,10), rival:'', venue:'Local', tipo:'Liga', postMatch}};
   render();
 }
 

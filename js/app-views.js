@@ -1006,6 +1006,7 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals([match], p.id)) : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="ps-close">Cerrar</button>
       </div>
@@ -1062,6 +1063,7 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals([match], p.id)) : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="pse-close">Hecho</button>
       </div>
@@ -1122,7 +1124,7 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
-      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals([match], p.id), 'Portería en este partido') : ''}
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals([match], p.id)) : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="psv-close">Cerrar</button>
       </div>
@@ -1159,7 +1161,7 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
-      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals(matchesOfCategory(activeCategory), p.id), 'Portería en la temporada') : ''}
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals(matchesOfCategory(activeCategory), p.id), 'temporada') : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="ss-close">Cerrar</button>
       </div>

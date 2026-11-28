@@ -1,30 +1,46 @@
 :root{
-    --bg:#060E1C;
-    --surface:#0D1B2E;
-    --surface-2:#142943;
-    --surface-3:#1B3454;
-    --accent:#2F7BF7;
-    --accent-text:#2F7BF7;
-    --accent-2:#EF5352;
-    --good:#22C58B;
-    --info:#F0A93D;
-    --text:#EEF2F8;
-    --muted:#86A0C0;
-    --border:#1E3352;
+    --bg:#060A13;
+    --surface:#0E1626;
+    --surface-2:#152036;
+    --surface-3:#1D2B47;
+    --accent:#2F7BFF;
+    --accent-text:#5B9BFF;
+    --accent-2:#FF4D5E;
+    --good:#22D39A;
+    --info:#FFB547;
+    --text:#F2F5FB;
+    --muted:#8B9BB7;
+    --border:#1C2940;
+    --brand-grad:linear-gradient(135deg,#2F7BFF 0%,#1E5BEB 55%,#3B3FE0 100%);
+    --hot:#FF8A3D;
+    --hot-grad:linear-gradient(135deg,#FFB547 0%,#FF7A2F 100%);
+    --hairline:rgba(255,255,255,0.06);
+    --shadow-1:0 1px 2px rgba(0,0,0,0.35),0 6px 18px -8px rgba(0,0,0,0.55);
+    --shadow-2:0 2px 4px rgba(0,0,0,0.3),0 18px 40px -12px rgba(0,0,0,0.65);
+    --glow:0 8px 24px -6px rgba(47,123,255,0.55);
+    --app-bg:radial-gradient(120% 60% at 50% -10%,rgba(47,123,255,0.16) 0%,transparent 60%),linear-gradient(180deg,#070C17 0%,#060A13 100%);
   }
   :root[data-theme="light"]{
-    --bg:#F4F7FC;
+    --bg:#F3F6FB;
     --surface:#FFFFFF;
-    --surface-2:#EEF2F9;
-    --surface-3:#E1E8F2;
-    --accent:#2563EB;
-    --accent-text:#1D4ED8;
-    --accent-2:#DC3D3C;
-    --good:#16965F;
-    --info:#C07C06;
-    --text:#101828;
-    --muted:#5C6B85;
-    --border:#D8E0EC;
+    --surface-2:#F1F4FA;
+    --surface-3:#E4EAF4;
+    --accent:#1F6BF0;
+    --accent-text:#1A5AD6;
+    --accent-2:#E5364A;
+    --good:#0E9F6E;
+    --info:#C77800;
+    --text:#0D1526;
+    --muted:#5A6A86;
+    --border:#DDE4EF;
+    --brand-grad:linear-gradient(135deg,#2F7BFF 0%,#1E5BEB 55%,#3B3FE0 100%);
+    --hot:#F26B1D;
+    --hot-grad:linear-gradient(135deg,#FFAA33 0%,#F2661B 100%);
+    --hairline:rgba(255,255,255,0.7);
+    --shadow-1:0 1px 2px rgba(16,24,40,0.05),0 4px 14px -6px rgba(16,24,40,0.10);
+    --shadow-2:0 2px 6px rgba(16,24,40,0.06),0 20px 44px -16px rgba(16,24,40,0.22);
+    --glow:0 8px 22px -8px rgba(31,107,240,0.55);
+    --app-bg:radial-gradient(120% 55% at 50% -10%,rgba(47,123,255,0.10) 0%,transparent 60%),#F3F6FB;
   }
   :root[data-theme="light"] body{background:var(--bg);}
   :root[data-theme="light"] #app{background:var(--bg);}
@@ -313,3 +329,160 @@
 .club-logo-placeholder{display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;}
 .btn-google:active{background:#F7F7F7;}
 a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}
+
+
+/* =====================================================================
+   DISEÑO v2 — capa visual. Solo cambia el aspecto (colores, sombras,
+   tipografía, profundidad); la distribución de pantallas es la misma.
+   ===================================================================== */
+
+#app, :root[data-theme="light"] #app{background:var(--app-bg);}
+body{font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;}
+.num, .score, .clock-time, .rank-val, .snum, .big, .tile-goals, .pista-score-num{font-variant-numeric:tabular-nums;}
+::selection{background:color-mix(in srgb,var(--accent) 35%,transparent);}
+
+/* ---- Cabecera ---- */
+.header{position:relative;z-index:5;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--border);}
+.header .team-name{font-size:26px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;}
+.header .sub{font-size:12px;letter-spacing:0.1px;}
+.header-club-logo{width:34px;height:34px;border-radius:10px;box-shadow:0 0 0 1px var(--border),var(--shadow-1);}
+.team-edit-btn,.theme-toggle,.cat-arrow,.sort-arrow{width:34px;height:34px;border-radius:11px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-1);transition:background .15s,border-color .15s,transform .1s;}
+.team-edit-btn{font-size:14px;color:var(--text);}
+.cat-arrow,.sort-arrow{width:28px;height:28px;border-radius:9px;}
+.team-edit-btn:active,.theme-toggle:active,.cat-arrow:active,.sort-arrow:active{transform:scale(0.94);}
+.cat-row{padding-bottom:12px;}
+.cat-pill,.sort-tabs button{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:7px 14px;font-weight:600;transition:all .15s ease;}
+.cat-pill.active,.sort-tabs button.active{background:var(--brand-grad);border-color:transparent;color:#fff;box-shadow:var(--glow);}
+.new-match-pill{border-radius:999px;border-style:dashed;}
+
+/* ---- Insignia de prueba ---- */
+.trial-pill{background:var(--hot-grad);border:none;color:#fff;font-size:11px;font-weight:700;letter-spacing:0.2px;padding:5px 10px;border-radius:999px;box-shadow:0 6px 16px -6px rgba(255,122,47,0.7);}
+.trial-pill-warn{animation:bm-pulse 2s ease-in-out infinite;}
+@keyframes bm-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,122,47,0.55);}50%{box-shadow:0 0 0 6px rgba(255,122,47,0);}}
+.trial-badge{border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.45;font-weight:600;background:color-mix(in srgb,var(--hot) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--hot) 45%,transparent);color:var(--hot);}
+.trial-badge-ok{background:color-mix(in srgb,var(--good) 12%,var(--surface));border-color:color-mix(in srgb,var(--good) 45%,transparent);color:var(--good);}
+.trial-badge-bad{background:color-mix(in srgb,var(--accent-2) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent-2) 45%,transparent);color:var(--accent-2);}
+
+/* ---- Botones ---- */
+.btn{border-radius:12px;font-weight:600;letter-spacing:0.1px;transition:transform .08s ease,box-shadow .2s ease,filter .2s ease,background .15s;}
+.btn-accent{background:var(--brand-grad);box-shadow:var(--glow),inset 0 1px 0 rgba(255,255,255,0.18);}
+.btn-accent:hover{filter:brightness(1.08);}
+.btn-ghost{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-1);}
+.btn-ghost:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--border));}
+.btn-danger{border-color:color-mix(in srgb,var(--accent-2) 45%,transparent);background:color-mix(in srgb,var(--accent-2) 6%,transparent);}
+.btn-danger-solid{background:linear-gradient(135deg,#FF5A6A,#E5364A);box-shadow:0 8px 22px -8px rgba(229,54,74,0.65);}
+.back-btn{border-radius:11px;background:var(--surface);box-shadow:var(--shadow-1);}
+
+/* ---- Tarjetas ---- */
+.card,.score-board,.clock-box,.pista-score,.summary-card,.goal-log-summary,.player-tile,.sub-banner{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 100%,#fff 2%) 0%,var(--surface) 100%);
+  border:1px solid var(--border);box-shadow:var(--shadow-1),inset 0 1px 0 var(--hairline);}
+.card{border-radius:16px;padding:15px 16px;transition:transform .15s ease,border-color .15s ease,box-shadow .2s ease;}
+.match-row:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));transform:translateY(-1px);box-shadow:var(--shadow-2);}
+.match-row .rival{font-size:16.5px;font-weight:700;letter-spacing:-0.1px;}
+.match-row .date{font-size:11.5px;text-transform:uppercase;letter-spacing:0.5px;font-weight:600;}
+.score{font-size:30px;font-weight:800;}
+.result-tag{border-radius:999px;padding:3px 9px;font-size:10.5px;letter-spacing:0.3px;text-transform:uppercase;}
+.tag-win{background:color-mix(in srgb,var(--good) 16%,transparent);}
+.tag-loss{background:color-mix(in srgb,var(--accent-2) 16%,transparent);}
+.score-board,.clock-box{border-radius:20px;position:relative;overflow:hidden;}
+.score-board::before,.clock-box::before,.pista-score::before,.summary-card::before{content:'';position:absolute;inset:0;background:radial-gradient(80% 70% at 50% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%);pointer-events:none;}
+.pista-score,.summary-card{position:relative;overflow:hidden;border-radius:18px;}
+.score-board > *,.clock-box > *,.pista-score > *,.summary-card > *{position:relative;}
+.score-board .big{font-size:56px;font-weight:800;}
+.clock-time{font-weight:800;text-shadow:0 0 28px color-mix(in srgb,var(--accent) 45%,transparent);}
+.pista-score-num{font-size:36px;font-weight:800;}
+.summary-card .snum{font-size:30px;font-weight:800;}
+.summary-card .slbl,.stat-modal-goals .slbl{text-transform:uppercase;letter-spacing:0.6px;font-weight:600;}
+
+/* ---- Jugadoras ---- */
+.dorsal,.player-tile .tile-num,.court-chip-num,.card-chip-num{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent-text);}
+.dorsal{border-radius:10px;font-weight:800;}
+.player-tile{border-radius:14px;transition:transform .1s ease,border-color .15s;}
+.player-tile:active{transform:scale(0.96);}
+.on-court-tile{border-color:color-mix(in srgb,var(--good) 70%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--good) 35%,transparent),0 8px 20px -10px color-mix(in srgb,var(--good) 60%,transparent);}
+.court{border-radius:18px;background:repeating-linear-gradient(90deg,rgba(255,255,255,0.025) 0 22px,transparent 22px 44px),linear-gradient(180deg,#1E8A5B,#17704A 50%,#1E8A5B);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.25),var(--shadow-2);border:2px solid rgba(255,255,255,0.6);}
+
+/* ---- Ranking ---- */
+.ranking-row{transition:background .12s;}
+.ranking-row:hover{background:color-mix(in srgb,var(--accent) 6%,transparent);}
+.ranking-row:nth-child(-n+3) .rank-pos{color:var(--hot);font-weight:800;font-size:16px;}
+.rank-name{font-weight:700;}
+.rank-val{font-size:22px;font-weight:800;}
+
+/* ---- Formularios ---- */
+label{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+input[type=text],input[type=date],input[type=number],select{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;transition:border-color .15s,box-shadow .15s;}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent);}
+.segmented{border-radius:12px;padding:3px;background:var(--surface-2);gap:3px;}
+.segmented button{background:transparent;border-radius:9px;transition:all .15s;}
+.segmented button.active{background:var(--brand-grad);box-shadow:var(--glow);}
+
+/* ---- Barra inferior ---- */
+.bottom-bar{background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);border-top:1px solid var(--border);}
+.bottom-nav{border-top:none;}
+.nav-btn{position:relative;transition:color .15s;}
+.nav-btn svg{transition:transform .2s ease;}
+.nav-btn.active svg{transform:translateY(-1px) scale(1.06);}
+.nav-btn.active::before{content:'';position:absolute;top:0;left:50%;width:44px;height:30px;transform:translateX(-50%);border-radius:10px;background:color-mix(in srgb,var(--accent) 16%,transparent);z-index:-1;}
+.nav-btn{z-index:0;}
+
+/* ---- Modales y avisos ---- */
+.modal-bg{background:rgba(3,6,12,0.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:bm-fade .18s ease;}
+.modal{border:1px solid var(--border);border-bottom:none;box-shadow:var(--shadow-2);animation:bm-up .24s cubic-bezier(.2,.9,.3,1);}
+.modal::before{content:'';display:block;width:40px;height:4px;border-radius:4px;background:var(--surface-3);margin:-8px auto 14px;}
+@media (min-width:700px){.modal{border-bottom:1px solid var(--border);}.modal::before{display:none;}}
+.modal h3{font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:0.3px;}
+@keyframes bm-fade{from{opacity:0}to{opacity:1}}
+@keyframes bm-up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.toast{border-radius:12px;border:1px solid var(--border);backdrop-filter:blur(10px);font-weight:600;}
+.invite-code-box{border-radius:16px;border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--accent-text);font-size:32px;}
+.club-cat-chip,.club-pick-role{border-radius:999px;}
+
+/* ---- Pantallas de acceso (login, crear club, prueba terminada) ---- */
+.auth-wrap{position:relative;overflow-y:auto;min-height:100%;height:100%;padding:32px 18px;
+  background:
+    radial-gradient(60% 40% at 15% 0%,rgba(47,123,255,0.28),transparent 70%),
+    radial-gradient(50% 35% at 100% 100%,rgba(255,138,61,0.16),transparent 70%);}
+.auth-wrap::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:0.5;
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 118px,rgba(255,255,255,0.05) 119px 120px,transparent 121px),
+    linear-gradient(90deg,transparent calc(50% - 0.5px),rgba(255,255,255,0.05) calc(50% - 0.5px) calc(50% + 0.5px),transparent calc(50% + 0.5px));
+  -webkit-mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent);mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent);}
+:root[data-theme="light"] .auth-wrap::before{filter:invert(1);opacity:0.35;}
+.auth-card{position:relative;max-width:400px;border-radius:24px;padding:32px 26px 26px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,transparent),color-mix(in srgb,var(--surface) 98%,transparent));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);box-shadow:var(--shadow-2),inset 0 1px 0 var(--hairline);animation:bm-up .35s cubic-bezier(.2,.9,.3,1);}
+.auth-logo-img{width:76px;height:76px;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,0.08),0 14px 36px -10px rgba(47,123,255,0.65);}
+.auth-title{font-size:32px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;margin-top:6px;}
+.auth-sub{font-size:13.5px;margin:6px 0 24px;line-height:1.45;}
+.auth-section-title{font-size:15px;font-weight:800;letter-spacing:0.6px;}
+.btn-google{border-radius:14px;padding:14px;font-size:15px;box-shadow:0 10px 26px -12px rgba(0,0,0,0.6);transition:transform .08s,box-shadow .2s;}
+.btn-google:hover{box-shadow:0 14px 30px -12px rgba(0,0,0,0.7);}
+.auth-links{border-top-color:var(--border);}
+.auth-link-btn{text-decoration:none;font-weight:500;}
+.auth-link-btn:hover{color:var(--text);}
+.club-pick-btn{border-radius:14px;background:var(--surface-2);transition:all .15s;}
+.club-pick-btn:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--border));transform:translateY(-1px);}
+.legal-note{font-size:11px;opacity:0.85;}
+
+/* Ventajas en la pantalla de inicio */
+.auth-features{list-style:none;padding:0;margin:0 0 22px;display:flex;flex-direction:column;gap:10px;}
+.auth-features li{display:flex;align-items:flex-start;gap:11px;font-size:13.5px;line-height:1.4;color:var(--text);}
+.auth-features .feat-ico{flex-shrink:0;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;background:color-mix(in srgb,var(--accent) 16%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);}
+.auth-features small{display:block;color:var(--muted);font-size:12px;margin-top:1px;}
+.auth-trial-note{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:12px;font-weight:600;color:var(--hot);}
+
+/* Tarjeta de precio */
+.price-box{position:relative;border-radius:20px;padding:22px 20px 18px;margin:18px 0;text-align:left;
+  background:linear-gradient(var(--surface-2),var(--surface-2)) padding-box,linear-gradient(135deg,#2F7BFF,#FF8A3D) border-box;border:1.5px solid transparent;
+  box-shadow:0 20px 40px -20px rgba(47,123,255,0.55);}
+.price-tag{position:absolute;top:-11px;left:20px;background:var(--hot-grad);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;padding:4px 10px;border-radius:999px;box-shadow:0 6px 14px -6px rgba(255,122,47,0.8);}
+.price-amount{font-size:52px;line-height:1;font-weight:800;letter-spacing:-0.5px;}
+.price-amount span{font-size:14px;font-weight:600;margin-left:4px;letter-spacing:0;}
+.price-sub{color:var(--muted);font-size:12.5px;margin-top:4px;}
+.price-desc{font-size:13px;color:var(--text);margin-top:14px;}
+.price-list{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;gap:8px;}
+.price-list li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--text);}
+.price-list li::before{content:'✓';flex-shrink:0;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,#22D39A,#12A877);}
+.btn-cta{padding:15px 16px;font-size:15.5px;font-weight:700;border-radius:14px;}

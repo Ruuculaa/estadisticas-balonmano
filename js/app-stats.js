@@ -61,6 +61,34 @@ function statHeadline(p, values){
 function matchGoalsFavor(match){
   return match.stats.reduce((sum,s)=> sum + GOAL_KEYS.reduce((a,k)=>a+(s[k]||0),0), 0);
 }
+// ---- Edición a posteriori (partido ya jugado) ----
+// Cambia un valor directamente, sin cronómetro, sin historial de goles y sin temporizador de exclusión.
+function statRow(match, playerId){
+  let s = match.stats.find(s=>s.playerId===playerId);
+  if(!s){
+    const player = state.players.find(x=>x.id===playerId);
+    s = {playerId};
+    getStatFields(player).forEach(f=>s[f.key]=0);
+    match.stats.push(s);
+  }
+  return s;
+}
+function setStatDirect(match, playerId, key, value){
+  statRow(match, playerId)[key] = Math.max(0, value|0);
+  saveState(); render();
+}
+function setPlayedMinutesDirect(match, playerId, minutes, silent){
+  const s = statRow(match, playerId);
+  // Si la jugadora sigue "en pista" en un partido sin cerrar, ese tramo se descuenta para que el total sea el indicado
+  let live = 0;
+  if(match.onCourtSince && match.onCourtSince[playerId] !== undefined){
+    live = Math.max(0, Math.round((clockElapsedMs(match) - match.onCourtSince[playerId])/1000));
+  }
+  s.segundosJugados = Math.max(0, minutes*60 - live);
+  saveState();
+  if(!silent) render();
+}
+
 function bumpStat(matchId, playerId, key, delta){
   const match = state.matches.find(m=>m.id===matchId);
   let s = match.stats.find(s=>s.playerId===playerId);

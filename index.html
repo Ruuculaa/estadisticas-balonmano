@@ -19,6 +19,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/extras.css">
 </head>
 <body>
 <div id="app"><div class="empty">Cargando…</div></div>
@@ -30,8 +31,23 @@
 <script src="/js/app-auth.js"></script>
 <script>
   if('serviceWorker' in navigator){
+    // Cuando hay una versión nueva de la app, se activa sola y la página se recarga UNA vez
+    // automáticamente, sin que nadie tenga que cerrar la app ni recargar a mano.
+    // (La primera vez que alguien entra no hay versión anterior, así que no se recarga.)
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+      if(reloaded || !hadController) return;
+      reloaded = true;
+      window.location.reload();
+    });
     window.addEventListener('load', ()=>{
-      navigator.serviceWorker.register('/sw.js').catch(()=>{});
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg)=>{
+        // Además, comprueba si hay versión nueva cada vez que se vuelve a la app
+        document.addEventListener('visibilitychange', ()=>{
+          if(document.visibilityState === 'visible') reg.update().catch(()=>{});
+        });
+      }).catch(()=>{});
     });
   }
 </script>

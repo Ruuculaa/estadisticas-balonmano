@@ -213,6 +213,10 @@ function saveState(){
   const ref = docRefFor(activeCategory);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async ()=>{
+    // El guardado ya ha salido: a partir de aquí volvemos a escuchar los cambios de otros
+    // entrenadores. (Antes esta variable nunca se vaciaba y, tras el primer guardado, la app
+    // ignoraba para siempre lo que apuntaban los demás.)
+    saveTimer = null;
     try{
       const json = JSON.stringify(state);
       lastAppliedJson = json;

@@ -18,7 +18,7 @@ let trialAlreadyUsed = null;  // null (sin comprobar) | true | false — si esta
 // Cuando un club te paga, abres su documento en Firebase (Firestore → clubs → el club) y pones
 // en el campo "paidUntil" la fecha hasta la que ha pagado (p. ej. 30/06/2027). Nada más.
 const TRIAL_HOURS = 72;
-const CONTACT_EMAIL = 'PON_AQUI_TU_EMAIL@rgwebstudio.net'; // TODO: el correo al que te escribirán para pagar
+const CONTACT_EMAIL = 'agarreta2@gmail.com'; // el correo al que te escribirán para pagar
 const PRICE_TEXT = '29€/temporada';
 
 // (Stripe ya no se usa: el pago es manual. Se deja la función startCheckout por si lo recuperas más adelante.)

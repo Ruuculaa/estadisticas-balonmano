@@ -301,12 +301,21 @@ function renderPista(main){
 }
 
 // ---- Partidos list ----
+// Modo "editar estadísticas a posteriori" en el detalle de un partido (para partidos que se
+// apuntaron en papel, en otra app o que se quedaron a medias).
+let editMatchStats = false;
+
 function renderMatches(main){
   const matches = matchesOfCategory(activeCategory);
+  const addPast = document.createElement('div');
+  addPast.className = 'fab-row';
+  addPast.innerHTML = `<button class="btn btn-ghost btn-block" id="add-past-match">＋ Añadir partido ya jugado</button>`;
+  addPast.querySelector('#add-past-match').addEventListener('click', ()=> openNewMatchModal({ postMatch: true }));
+  main.appendChild(addPast);
   if(matches.length===0){
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = `Todavía no hay partidos en ${activeCategory}. Ve a la pestaña Pista para crear el primero.`;
+    e.textContent = `Todavía no hay partidos en ${activeCategory}. Créalo en directo desde la pestaña Pista, o añade arriba uno que ya se haya jugado.`;
     main.appendChild(e);
     return;
   }
@@ -465,7 +474,7 @@ function renderMatchDetail(main){
   const top = document.createElement('div');
   top.className = 'top-bar';
   top.innerHTML = `<button class="back-btn">←</button><h3 style="margin:0;font-size:17px;">vs ${escapeHtml(match.rival)}</h3>`;
-  top.querySelector('.back-btn').addEventListener('click', ()=>{ openMatchId=null; mainScrollTop = 0; render(); });
+  top.querySelector('.back-btn').addEventListener('click', ()=>{ openMatchId=null; editMatchStats=false; mainScrollTop = 0; render(); });
   main.appendChild(top);
 
   const gf = matchGoalsFavor(match);
@@ -487,13 +496,35 @@ function renderMatchDetail(main){
         </div>
       </div>
     </div>
-    <div style="color:var(--muted);font-size:10.5px;margin-top:6px;">Solo lectura · las estadísticas se apuntan desde la pestaña Pista</div>
+    ${editMatchStats ? `
+      <div class="pista-score-steppers">
+        <button class="btn btn-ghost btn-small" id="gc-minus">− Gol rival</button>
+        <button class="btn btn-ghost btn-small" id="gc-plus">+ Gol rival</button>
+      </div>
+      <div style="color:var(--muted);font-size:11px;margin-top:8px;">Toca a cada jugadora para apuntar sus estadísticas</div>
+    ` : ''}
   `;
   board.querySelector('#rival-edit-btn').addEventListener('click', ()=>{
     modal = {type:'editRivalName', data:{matchId: match.id, name: match.rival}};
     render();
   });
+  if(editMatchStats){
+    board.querySelector('#gc-minus').addEventListener('click', ()=>{ match.golesContra = Math.max(0, (match.golesContra||0)-1); saveState(); render(); });
+    board.querySelector('#gc-plus').addEventListener('click', ()=>{ match.golesContra = (match.golesContra||0)+1; saveState(); render(); });
+  }
   main.appendChild(board);
+
+  const editRow = document.createElement('div');
+  editRow.style.marginBottom = '12px';
+  editRow.innerHTML = editMatchStats
+    ? `<button class="btn btn-accent btn-block" id="edit-stats-toggle">✓ Terminar de editar</button>`
+    : `<button class="btn btn-ghost btn-block" id="edit-stats-toggle">✏️ Añadir o corregir estadísticas</button>`;
+  editRow.querySelector('#edit-stats-toggle').addEventListener('click', ()=>{
+    editMatchStats = !editMatchStats;
+    if(!editMatchStats) showToast('Estadísticas guardadas.');
+    render();
+  });
+  main.appendChild(editRow);
 
   // Ultimo gol anotado (o corregido), para revisar el partido despues
   const rosterForLog = playersOfCategory(match.categoria);
@@ -582,7 +613,7 @@ function renderMatchDetail(main){
       sanciones: playerSanctions(match, p.id),
     });
     const tile = document.createElement('div');
-    tile.className = 'player-tile' + (isCoach ? ' is-coach' : '');
+    tile.className = 'player-tile' + (isCoach ? ' is-coach' : '') + (editMatchStats ? ' sub-pending' : '');
     tile.innerHTML = `
       <div class="tile-num${isCoach?' is-coach':''}">${isCoach ? 'E' : (p.number ?? '')}</div>
       <div class="tile-name">${escapeHtml(p.name)}</div>
@@ -590,7 +621,7 @@ function renderMatchDetail(main){
       ${!isCoach ? `<div class="tile-mins">${fmtMinutes(playerPlayedSeconds(match, p.id))}</div>` : ''}
     `;
     tile.addEventListener('click', ()=>{
-      modal = {type:'playerStatsView', data:{matchId: match.id, playerId: p.id}};
+      modal = {type: editMatchStats ? 'playerStatsEdit' : 'playerStatsView', data:{matchId: match.id, playerId: p.id}};
       render();
     });
     grid.appendChild(tile);
@@ -793,8 +824,8 @@ function renderModal(app){
 
   if(modal.type==='newMatch'){
     box.innerHTML = `
-      <h3>Nuevo partido</h3>
-      <div class="modal-cat">Categoría: ${activeCategory}</div>
+      <h3>${modal.data.postMatch ? 'Partido ya jugado' : 'Nuevo partido'}</h3>
+      <div class="modal-cat">Categoría: ${activeCategory}${modal.data.postMatch ? ' · después podrás apuntar el resultado y las estadísticas de cada jugadora' : ''}</div>
       <div class="form">
         <div><label>Fecha</label><input type="date" id="m-date" value="${modal.data.date}"></div>
         <div><label>Rival</label><input type="text" id="m-rival" placeholder="Nombre del equipo rival" value="${escapeAttr(modal.data.rival)}"></div>
@@ -831,9 +862,19 @@ function renderModal(app){
       const date = box.querySelector('#m-date').value || new Date().toISOString().slice(0,10);
       const rival = box.querySelector('#m-rival').value.trim() || 'Rival';
       const match = { id: uid(), categoria: activeCategory, date, rival, venue: modal.data.venue, tipo: modal.data.tipo || 'Liga', golesContra:0, onCourt:[], stats: [] };
+      const postMatch = !!modal.data.postMatch;
+      if(postMatch) match.finalizado = true; // ya se jugó: no aparece en Pista
       ensureMatchStats(match);
       state.matches.push(match);
       modal = null;
+      if(postMatch){
+        view = 'partidos';
+        openMatchId = match.id;
+        editMatchStats = true;
+        mainScrollTop = 0;
+        saveState(); render();
+        return;
+      }
       if(view === 'pista'){
         pistaMatchId = match.id;
       } else {
@@ -960,6 +1001,69 @@ function renderModal(app){
       });
     });
     box.querySelector('#ps-close').addEventListener('click', ()=>{ modal=null; render(); });
+  }
+
+  if(modal.type==='playerStatsEdit'){
+    const match = state.matches.find(m=>m.id===modal.data.matchId);
+    const p = state.players.find(x=>x.id===modal.data.playerId);
+    if(!match || !p){ modal=null; render(); return; }
+    const isCoach = p.role === 'entrenador';
+    const headline = statHeadline(p, {
+      goles: playerGoals(match, p.id),
+      paradas: playerSaves(match, p.id),
+      sanciones: playerSanctions(match, p.id),
+    });
+    const fields = getStatFields(p);
+    const mins = Math.round(playerPlayedSeconds(match, p.id) / 60);
+    box.innerHTML = `
+      <div class="stat-modal-head">
+        <div class="dorsal${isCoach?' is-coach':''}">${isCoach ? 'E' : (p.number ?? '')}</div>
+        <div>
+          <div class="pname">${escapeHtml(p.name)}</div>
+          <div class="ppos">${isCoach ? 'Cuerpo técnico' : escapeHtml(p.position)} · editando después del partido</div>
+        </div>
+        <div class="stat-modal-goals">
+          <div class="snum">${headline.value}</div>
+          <div class="slbl">${headline.label}</div>
+        </div>
+      </div>
+      ${!isCoach ? `
+        <div class="form" style="margin-bottom:12px;">
+          <div><label>Minutos jugados</label><input type="number" id="pse-mins" min="0" max="120" inputmode="numeric" value="${mins}"></div>
+        </div>` : ''}
+      <div class="stat-modal-grid">
+        ${fields.map(f=>`
+          <div class="stat-box">
+            <div class="slabel">${f.label}</div>
+            <div class="sctrl">
+              <button data-key="${f.key}" data-d="-1">−</button>
+              <div class="sval">${getStat(match,p.id,f.key)}</div>
+              <button data-key="${f.key}" data-d="1">+</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-accent btn-block" id="pse-close">Hecho</button>
+      </div>
+    `;
+    box.querySelectorAll('.stat-box button').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        setStatDirect(match, p.id, b.dataset.key, getStat(match, p.id, b.dataset.key) + parseInt(b.dataset.d));
+      });
+    });
+    const minsInput = box.querySelector('#pse-mins');
+    if(minsInput) minsInput.addEventListener('change', ()=>{
+      const m = Math.max(0, Math.min(120, parseInt(minsInput.value) || 0));
+      setPlayedMinutesDirect(match, p.id, m, true); // sin repintar: así el botón "Hecho" no se pierde al tocarlo
+    });
+    box.querySelector('#pse-close').addEventListener('click', ()=>{
+      if(minsInput){
+        const m = Math.max(0, Math.min(120, parseInt(minsInput.value) || 0));
+        setPlayedMinutesDirect(match, p.id, m, true);
+      }
+      modal=null; render();
+    });
   }
 
   if(modal.type==='playerStatsView'){

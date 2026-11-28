@@ -312,3 +312,4 @@
 .club-logo-preview{width:56px;height:56px;border-radius:12px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;}
 .club-logo-placeholder{display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:24px;}
 .btn-google:active{background:#F7F7F7;}
+a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}

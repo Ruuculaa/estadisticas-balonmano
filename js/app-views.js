@@ -49,12 +49,14 @@ function renderPista(main){
     render();
   });
   scoreBox.querySelector('#riv-minus').addEventListener('click', ()=>{
+    if(match.golesContra > 0) removeLastShot(match, 'goal');
     match.golesContra = Math.max(0, match.golesContra-1);
     saveState(); render();
   });
   scoreBox.querySelector('#riv-plus').addEventListener('click', ()=>{
     match.golesContra = match.golesContra+1;
-    saveState(); render();
+    saveState();
+    askShotZone(match, 'goal', currentKeeperId(match)); // ¿por dónde ha entrado?
   });
   main.appendChild(scoreBox);
 
@@ -509,8 +511,14 @@ function renderMatchDetail(main){
     render();
   });
   if(editMatchStats){
-    board.querySelector('#gc-minus').addEventListener('click', ()=>{ match.golesContra = Math.max(0, (match.golesContra||0)-1); saveState(); render(); });
-    board.querySelector('#gc-plus').addEventListener('click', ()=>{ match.golesContra = (match.golesContra||0)+1; saveState(); render(); });
+    board.querySelector('#gc-minus').addEventListener('click', ()=>{
+      if((match.golesContra||0) > 0) removeLastShot(match, 'goal');
+      match.golesContra = Math.max(0, (match.golesContra||0)-1); saveState(); render();
+    });
+    board.querySelector('#gc-plus').addEventListener('click', ()=>{
+      match.golesContra = (match.golesContra||0)+1; saveState();
+      askShotZone(match, 'goal', currentKeeperId(match));
+    });
   }
   main.appendChild(board);
 
@@ -814,6 +822,7 @@ function renderResumen(main){
 }
 
 // ---- Modal ----
+let lastShownModal = null;
 function renderModal(app){
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
@@ -821,6 +830,12 @@ function renderModal(app){
 
   const box = document.createElement('div');
   box.className = 'modal';
+  // La animación de entrada solo cuando la ventana se abre, no en cada repintado
+  // (con el cronómetro en marcha se repinta cada segundo).
+  if(lastShownModal !== modal){
+    bg.classList.add('anim-in');
+    lastShownModal = modal;
+  }
 
   if(modal.type==='newMatch'){
     box.innerHTML = `
@@ -997,7 +1012,11 @@ function renderModal(app){
     `;
     box.querySelectorAll('.stat-box button').forEach(b=>{
       b.addEventListener('click', ()=>{
-        bumpStat(match.id, p.id, b.dataset.key, parseInt(b.dataset.d));
+        const key = b.dataset.key, d = parseInt(b.dataset.d);
+        const isSave = SAVE_KEYS.includes(key) && isGoalkeeper(p);
+        if(isSave && d < 0 && getStat(match, p.id, key) > 0) removeLastShot(match, 'save', p.id, key);
+        bumpStat(match.id, p.id, key, d);
+        if(isSave && d > 0) askShotZone(match, 'save', p.id, key); // ¿dónde la ha parado?
       });
     });
     box.querySelector('#ps-close').addEventListener('click', ()=>{ modal=null; render(); });
@@ -1049,7 +1068,11 @@ function renderModal(app){
     `;
     box.querySelectorAll('.stat-box button').forEach(b=>{
       b.addEventListener('click', ()=>{
-        setStatDirect(match, p.id, b.dataset.key, getStat(match, p.id, b.dataset.key) + parseInt(b.dataset.d));
+        const key = b.dataset.key, d = parseInt(b.dataset.d);
+        const isSave = SAVE_KEYS.includes(key) && isGoalkeeper(p);
+        if(isSave && d < 0 && getStat(match, p.id, key) > 0) removeLastShot(match, 'save', p.id, key);
+        setStatDirect(match, p.id, key, getStat(match, p.id, key) + d);
+        if(isSave && d > 0) askShotZone(match, 'save', p.id, key);
       });
     });
     const minsInput = box.querySelector('#pse-mins');
@@ -1099,6 +1122,7 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals([match], p.id), 'Portería en este partido') : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="psv-close">Cerrar</button>
       </div>
@@ -1135,11 +1159,41 @@ function renderModal(app){
           </div>
         `).join('')}
       </div>
+      ${isGoalkeeper(p) ? goalMapHtml(zoneTotals(matchesOfCategory(activeCategory), p.id), 'Portería en la temporada') : ''}
       <div class="modal-actions">
         <button class="btn btn-accent btn-block" id="ss-close">Cerrar</button>
       </div>
     `;
     box.querySelector('#ss-close').addEventListener('click', ()=>{ modal=null; render(); });
+  }
+
+  if(modal.type==='shotZone'){
+    const match = state.matches.find(m=>m.id===modal.data.matchId);
+    if(!match){ modal=null; render(); return; }
+    const isGoal = modal.data.kind === 'goal';
+    const keeper = modal.data.keeperId ? state.players.find(x=>x.id===modal.data.keeperId) : null;
+    const returnTo = modal.data.returnTo || null;
+    box.classList.add('modal-shot');
+    box.innerHTML = `
+      <h3>${isGoal ? '⚽ ¿Por dónde ha entrado?' : '🧤 ¿Dónde la ha parado?'}</h3>
+      <div class="modal-cat">${isGoal ? 'Gol del rival' : 'Parada'}${keeper ? ` · ${escapeHtml(keeper.name)}` : ''} · toca la zona de la portería</div>
+      <div class="goal-frame goal-frame-pick ${isGoal ? 'pick-goal' : 'pick-save'}">
+        ${ZONE_NAMES.map((name,i)=>`<button type="button" class="goal-cell goal-cell-btn" data-z="${i}" title="${name}" aria-label="${name}"></button>`).join('')}
+      </div>
+      <div class="goal-floor"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost btn-block" id="sz-skip">Saltar</button>
+      </div>
+    `;
+    const finish = ()=>{ modal = returnTo; render(); };
+    box.querySelectorAll('.goal-cell-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        btn.classList.add('picked');
+        addShot(match, { kind: modal.data.kind, keeperId: modal.data.keeperId, statKey: modal.data.statKey, zone: parseInt(btn.dataset.z) });
+        setTimeout(finish, 160); // un instante para que se vea la zona marcada
+      });
+    });
+    box.querySelector('#sz-skip').addEventListener('click', finish);
   }
 
   if(modal.type==='clubPanel'){
@@ -1254,7 +1308,9 @@ setInterval(()=>{
       if(cleanupExpiredExclusions(match)){
         saveState();
       }
-      render();
+      // Con una ventana abierta (sumar estadísticas, portería…) no se repinta cada segundo:
+      // así ningún toque se pierde. El reloj sigue contando y se actualiza al cerrarla.
+      if(!modal) render();
     }
   }
 }, 1000);

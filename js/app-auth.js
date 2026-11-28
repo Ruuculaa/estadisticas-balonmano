@@ -107,7 +107,7 @@ async function loadUserClubsAndProceed(){
 async function selectClub(clubId){
   authBusy = true; render();
   try{
-    const doc = await db.collection('clubs').doc(clubId).get();
+    const doc = await withTimeout(db.collection('clubs').doc(clubId).get());
     if(!doc.exists){ authBusy = false; showToast('Ese club ya no existe.'); render(); return; }
     const data = doc.data();
     const myEntry = userClubs.find(c => c.id === clubId);
@@ -131,6 +131,12 @@ async function selectClub(clubId){
     }
   }catch(e){
     authBusy = false;
+    if(e && (e.code === 'timeout' || e.code === 'unavailable')){
+      authError = friendlyDbError(e, 'abrir el club');
+      render();
+      return; // es un problema de conexión, no de permisos: no lo quitamos de tu lista
+    }
+    console.error('[Balonmano Stats] Error al abrir el club:', e);
     // Lo más probable si falla aquí es que te hayan quitado el acceso a este club: lo limpiamos
     // de tu propia lista (solo tú puedes escribir en tu perfil) para que no te vuelva a aparecer.
     const staleEntry = userClubs.find(c => c.id === clubId);
@@ -301,9 +307,32 @@ function exitClub(){
   render();
 }
 
+// Si Firestore no responde (sin conexión, o un bloqueador de anuncios bloquea la base de datos),
+// las escrituras se quedan esperando para siempre. Con esto, a los 15 s se corta y se avisa.
+function withTimeout(promise, ms = 15000){
+  return Promise.race([
+    promise,
+    new Promise((_, reject)=> setTimeout(()=> reject(Object.assign(new Error('timeout'), { code: 'timeout' })), ms)),
+  ]);
+}
+function friendlyDbError(e, accion){
+  console.error(`[Balonmano Stats] Error al ${accion}:`, e);
+  const code = (e && e.code) || '';
+  if(code === 'timeout' || code === 'unavailable'){
+    return 'No hay conexión con la base de datos. Si usas un bloqueador de anuncios (uBlock, AdGuard, Brave…), desactívalo para esta web y vuelve a intentarlo.';
+  }
+  if(code === 'permission-denied'){
+    return `No tienes permiso para ${accion}. (permission-denied)`;
+  }
+  return `No se pudo ${accion}${code ? ' (' + code + ')' : ''}. Inténtalo de nuevo.`;
+}
+
 async function createClub(name, categories){
   name = (name||'').trim();
   categories = categories.map(c=>c.trim()).filter(Boolean);
+  // Quita categorías repetidas (p. ej. "Cadete" dos veces): compartirían los mismos datos
+  const seen = new Set();
+  categories = categories.filter(c=>{ const k = slugify(c); if(seen.has(k)) return false; seen.add(k); return true; });
   if(!name){ authError = 'Ponle un nombre al club.'; render(); return; }
   if(categories.length === 0){ authError = 'Añade al menos una categoría.'; render(); return; }
   authBusy = true; authError = ''; render();
@@ -325,22 +354,22 @@ async function createClub(name, categories){
     if(withTrial){
       batch.set(db.collection('trials').doc(currentUser.uid), { clubId, email: currentUser.email, createdAt: now });
     }
-    await batch.commit();
+    await withTimeout(batch.commit());
     trialAlreadyUsed = true;
-    await db.collection('clubs').doc(clubId).collection('members').doc(currentUser.uid).set({
+    await withTimeout(db.collection('clubs').doc(clubId).collection('members').doc(currentUser.uid).set({
       email: currentUser.email, role: 'owner', joinedAt: Date.now(),
-    });
-    await db.collection('inviteCodes').doc(code).set({ clubId, clubName: name });
-    await db.collection('users').doc(currentUser.uid).set({
+    }));
+    await withTimeout(db.collection('inviteCodes').doc(code).set({ clubId, clubName: name }));
+    await withTimeout(db.collection('users').doc(currentUser.uid).set({
       email: currentUser.email,
       clubs: firebase.firestore.FieldValue.arrayUnion({ id: clubId, name, role: 'owner' }),
-    }, { merge: true });
+    }, { merge: true }));
     userClubs.push({ id: clubId, name, role: 'owner' });
     authBusy = false;
     await selectClub(clubId);
   }catch(e){
     authBusy = false;
-    authError = 'No se pudo crear el club. Revisa tu conexión.';
+    authError = friendlyDbError(e, 'crear el club');
     render();
   }
 }
@@ -431,6 +460,7 @@ function renderClubSetupScreen(){
           </button>
         `).join('')}
       </div>
+      ${authError ? `<div class="auth-error">${escapeHtml(authError)}</div>` : ''}
       <div class="auth-row-2">
         <button class="btn btn-ghost" id="cs-create">+ Crear club</button>
         <button class="btn btn-ghost" id="cs-join">Unirme con código</button>

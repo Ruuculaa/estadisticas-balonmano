@@ -9,10 +9,19 @@ let authBusy = false;
 let clubSetupMode = 'choose'; // 'choose' | 'create' | 'join'
 let editingMemberUid = null;  // uid de la fila del cuerpo técnico que se está editando ahora mismo
 let cachedMembers = null;     // lista de miembros ya pedida, para no repetir la llamada en cada acción del panel
-let accessStatus = null;      // null (sin comprobar) | 'checking' | 'trial' | 'active' | 'expired'
-let trialDaysLeft = 0;
+let accessStatus = null;      // null (sin comprobar) | 'trial' | 'active' | 'expired' — del club en el que estás
+let trialMsLeft = 0;          // milisegundos que le quedan a la prueba del club actual
+let trialAlreadyUsed = null;  // null (sin comprobar) | true | false — si esta persona ya gastó su prueba gratis
 
-const TRIAL_DAYS = 30;
+// ---- Prueba gratuita y activación manual ----
+// Cada club nuevo tiene TRIAL_HOURS horas de prueba (72 h = un fin de semana largo).
+// Cuando un club te paga, abres su documento en Firebase (Firestore → clubs → el club) y pones
+// en el campo "paidUntil" la fecha hasta la que ha pagado (p. ej. 30/06/2027). Nada más.
+const TRIAL_HOURS = 72;
+const CONTACT_EMAIL = 'PON_AQUI_TU_EMAIL@rgwebstudio.net'; // TODO: el correo al que te escribirán para pagar
+const PRICE_TEXT = '29€/temporada';
+
+// (Stripe ya no se usa: el pago es manual. Se deja la función startCheckout por si lo recuperas más adelante.)
 // TODO: pega aquí el ID del precio (recurrente, "por temporada"/anual) que crees en Stripe.
 // Lo encuentras en Stripe Dashboard → Productos → tu producto → el precio → "API ID" (empieza por "price_").
 const STRIPE_PRICE_ID = 'price_1UJZz39G6vW7PGgwF9sQmd6M';
@@ -61,7 +70,7 @@ async function signInWithGoogle(){
 }
 function logOut(){
   if(unsubscribeCategory){ unsubscribeCategory(); unsubscribeCategory = null; }
-  currentClub = null; state = null; userClubs = []; accessStatus = null; cachedMembers = null;
+  currentClub = null; state = null; userClubs = []; accessStatus = null; trialAlreadyUsed = null; cachedMembers = null;
   auth.signOut();
 }
 function friendlyAuthError(e){
@@ -107,16 +116,18 @@ async function selectClub(clubId){
     CATEGORIES = data.categories || [];
     activeCategory = CATEGORIES[0] || null;
     authBusy = false;
+    // ¿Está el club en prueba, pagado o caducado? Se mira para TODO el cuerpo técnico, no solo el creador.
+    updateAccessStatus(data);
+    if(accessStatus === 'expired'){
+      state = null;
+      render(); // render() mostrará la pantalla de "prueba terminada" en lugar de la app
+      return;
+    }
     if(activeCategory){
       loadCategory(activeCategory);
     } else {
       state = defaultState();
       render();
-    }
-    // Si eres quien creó el club, comprobamos (una vez por sesión) cuántos días de prueba te quedan
-    // o si tienes suscripción activa, para poder mostrarlo dentro de la app.
-    if(isClubFounder() && accessStatus === null){
-      checkAccessStatus();
     }
   }catch(e){
     authBusy = false;
@@ -136,59 +147,109 @@ async function selectClub(clubId){
   }
 }
 
-// Vuelve a la pantalla de elegir/crear club (para cambiar de club sin cerrar sesión)
-// ---------------- Prueba gratuita y suscripción (Stripe) ----------------
+// ---------------- Prueba gratuita y activación ----------------
 
-// Comprueba si esta persona puede crear un club: o bien tiene una suscripción activa en Stripe
-// (gestionada por la extensión de Firebase), o bien sigue dentro de sus 30 días de prueba gratis.
-// La fecha de inicio de la prueba se guarda la primera vez que se comprueba, y ya no cambia.
-// ¿Es esta persona quien creó el club? (es quien paga/tiene la prueba gratuita)
+// ¿Es esta persona quien creó el club?
 function isClubFounder(){
   if(!currentClub || !currentUser) return false;
   if(currentClub.ownerUid) return currentClub.ownerUid === currentUser.uid;
   return currentClub.myRole === 'owner'; // clubes muy antiguos sin ownerUid guardado
 }
 
-async function checkAccessStatus(){
-  if(accessStatus === 'checking') return; // ya hay una comprobación en marcha, no lanzamos otra
-  accessStatus = 'checking';
+// Las fechas se guardan como Timestamp de Firestore (así en la consola de Firebase se editan
+// con un selector de fecha). Esto las pasa a milisegundos, o 0 si no existen.
+function tsToMillis(ts){
+  if(!ts) return 0;
+  if(typeof ts.toMillis === 'function') return ts.toMillis();
+  if(typeof ts === 'number') return ts;
+  return 0;
+}
+
+// Decide el estado del club con los datos de su documento:
+//  - 'active'  → tiene paidUntil en el futuro (ha pagado la temporada)
+//  - 'trial'   → sigue dentro de su prueba (trialEndsAt en el futuro)
+//  - 'expired' → ni una cosa ni otra (también los clubes antiguos que no tienen estos campos)
+// Ojo: esto solo decide qué pantalla se ve. El bloqueo de verdad está en las reglas de Firestore.
+function updateAccessStatus(clubData){
+  const now = Date.now();
+  const paidUntil = tsToMillis(clubData.paidUntil);
+  const trialEndsAt = tsToMillis(clubData.trialEndsAt);
+  currentClub.paidUntil = paidUntil;
+  currentClub.trialEndsAt = trialEndsAt;
+  if(paidUntil > now){
+    accessStatus = 'active';
+  } else if(trialEndsAt > now){
+    accessStatus = 'trial';
+    trialMsLeft = trialEndsAt - now;
+  } else {
+    accessStatus = 'expired';
+  }
+}
+
+// Texto corto de lo que queda de prueba: "2 d" si queda más de un día, "5 h" si menos.
+function trialLeftText(){
+  const hours = Math.ceil(trialMsLeft / 3600000);
+  if(hours > 24){
+    const days = Math.ceil(hours / 24);
+    return `${days} día${days===1?'':'s'}`;
+  }
+  return `${hours} h`;
+}
+function trialIsEnding(){ return trialMsLeft < 24*3600000; }
+
+// Comprueba (una vez por sesión) si esta persona ya creó un club con prueba gratis antes.
+// Cada cuenta tiene UNA sola prueba: se apunta en trials/{uid}, que no se puede borrar ni cambiar.
+async function checkTrialAlreadyUsed(){
   try{
-    const userRef = db.collection('users').doc(currentUser.uid);
-    const userDoc = await userRef.get();
-    let trialStart = userDoc.exists ? userDoc.data().trialStart : null;
-    if(!trialStart){
-      trialStart = Date.now();
-      await userRef.set({ trialStart }, { merge: true });
-    }
-    // La suscripción se consulta aparte: si falla esa consulta (p. ej. la extensión de Stripe aún no
-    // está instalada), los días de prueba se siguen calculando bien igualmente.
-    let hasSub = false, subQueryFailed = false;
-    try{
-      const subsSnap = await db.collection('customers').doc(currentUser.uid)
-        .collection('subscriptions')
-        .where('status', 'in', ['trialing', 'active'])
-        .limit(1).get();
-      hasSub = !subsSnap.empty;
-    }catch(e){
-      subQueryFailed = true;
-    }
-    if(hasSub){
-      accessStatus = 'active';
-    } else {
-      const elapsedDays = (Date.now() - trialStart) / (1000*60*60*24);
-      if(elapsedDays < TRIAL_DAYS){
-        accessStatus = 'trial';
-        trialDaysLeft = Math.max(1, Math.ceil(TRIAL_DAYS - elapsedDays));
-      } else {
-        // Si no hemos podido comprobar la suscripción, no afirmamos que haya caducado ni bloqueamos a nadie.
-        accessStatus = subQueryFailed ? 'unknown' : 'expired';
-      }
-    }
+    const doc = await db.collection('trials').doc(currentUser.uid).get();
+    trialAlreadyUsed = doc.exists;
   }catch(e){
-    // Si falla incluso leer tu perfil, no bloqueamos a nadie ni mostramos datos inventados.
-    accessStatus = 'unknown';
+    trialAlreadyUsed = false; // si no se puede comprobar, las reglas de Firestore lo impedirán igualmente
   }
   render();
+}
+
+function contactMailto(){
+  const clubName = currentClub ? currentClub.name : '';
+  const subject = encodeURIComponent(`Activar temporada${clubName ? ' - ' + clubName : ''}`);
+  const body = encodeURIComponent(
+    `Hola,\n\nQuiero activar Balonmano Stats para toda la temporada.\n\n` +
+    `Club: ${clubName}\nCuenta: ${currentUser ? currentUser.email : ''}\n` +
+    (currentClub ? `ID del club: ${currentClub.id}\n` : '') +
+    `\nGracias.`
+  );
+  return `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${body}`;
+}
+
+// Pantalla que se ve en lugar de la app cuando la prueba del club ha terminado y no ha pagado.
+// Los datos NO se borran: en cuanto actives el club, vuelven a verse tal cual.
+function renderExpiredScreen(){
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  const founder = isClubFounder();
+  const card = authCard(`
+    <div class="auth-section-title">La prueba gratuita de ${escapeHtml(currentClub.name)} ha terminado</div>
+    <p style="text-align:center;color:var(--muted);font-size:13.5px;margin-top:0;">
+      Tus partidos y estadísticas están guardados. ${founder
+        ? 'Escríbenos para activar el club el resto de la temporada.'
+        : 'Pide a quien creó el club que lo active para seguir usándolo.'}
+    </p>
+    <div class="price-box">
+      <div class="price-amount">${PRICE_TEXT.replace('/', '<span>/')}</span></div>
+      <div class="price-desc">Categorías y cuerpo técnico ilimitados · Exportación a Excel · Todas las funciones</div>
+    </div>
+    <a class="btn btn-accent btn-block" id="contact-btn" href="${contactMailto()}">Quiero activarlo</a>
+    <div class="auth-links">
+      <button class="auth-link-btn" id="recheck-access">Ya está activado, comprobar de nuevo</button>
+      ${userClubs.length>1 ? '<button class="auth-link-btn" id="expired-switch">Cambiar de club</button>' : ''}
+      <button class="auth-link-btn" id="cs-logout">Cerrar sesión</button>
+    </div>
+  `);
+  app.appendChild(card);
+  card.querySelector('#recheck-access').addEventListener('click', ()=> selectClub(currentClub.id));
+  const sw = card.querySelector('#expired-switch');
+  if(sw) sw.addEventListener('click', exitClub);
+  card.querySelector('#cs-logout').addEventListener('click', logOut);
 }
 
 // Crea una sesion de pago de Stripe (a traves de la extension de Firebase) y redirige a ella.
@@ -225,31 +286,10 @@ async function startCheckout(){
   }
 }
 
-function renderPaywallScreen(){
-  const app = document.getElementById('app');
-  app.innerHTML = '';
-  const card = authCard(`
-    <div class="auth-section-title">Tu prueba gratuita ha terminado</div>
-    <p style="text-align:center;color:var(--muted);font-size:13.5px;margin-top:0;">Para crear un club necesitas una suscripción activa.</p>
-    <div class="price-box">
-      <div class="price-amount">29€<span>/temporada</span></div>
-      <div class="price-desc">Categorías y cuerpo técnico ilimitados · Exportación a Excel · Todas las funciones</div>
-    </div>
-    <button class="btn btn-accent btn-block" id="checkout-btn" ${authBusy?'disabled':''}>${authBusy?'Un momento…':'Suscribirme'}</button>
-    <div class="auth-links">
-      <button class="auth-link-btn" id="recheck-access">Ya he pagado, comprobar de nuevo</button>
-      <button class="auth-link-btn" id="cs-logout">Cerrar sesión</button>
-    </div>
-  `);
-  app.appendChild(card);
-  card.querySelector('#checkout-btn').addEventListener('click', startCheckout);
-  card.querySelector('#recheck-access').addEventListener('click', ()=>{ accessStatus = null; render(); });
-  card.querySelector('#cs-logout').addEventListener('click', logOut);
-}
-
+// Vuelve a la pantalla de elegir/crear club (para cambiar de club sin cerrar sesión)
 function exitClub(){
   if(unsubscribeCategory){ unsubscribeCategory(); unsubscribeCategory = null; }
-  currentClub = null; state = null; cachedMembers = null;
+  currentClub = null; state = null; cachedMembers = null; accessStatus = null;
   clubSetupMode = userClubs.length > 0 ? 'choose' : 'create';
   render();
 }
@@ -263,9 +303,23 @@ async function createClub(name, categories){
   try{
     const clubId = uid();
     const code = genInviteCode();
-    await db.collection('clubs').doc(clubId).set({
-      name, categories, ownerUid: currentUser.uid, inviteCode: code, createdAt: Date.now(),
+    const now = Date.now();
+    const Timestamp = firebase.firestore.Timestamp;
+    // Si esta persona aún no ha gastado su prueba, el club tiene TRIAL_HOURS de prueba y se apunta
+    // en trials/{uid} en la MISMA operación (las reglas lo exigen). Si ya la gastó, el club se crea
+    // sin prueba y habrá que activarlo.
+    const withTrial = trialAlreadyUsed !== true;
+    const batch = db.batch();
+    batch.set(db.collection('clubs').doc(clubId), {
+      name, categories, ownerUid: currentUser.uid, inviteCode: code, createdAt: now,
+      trialEndsAt: Timestamp.fromMillis(withTrial ? now + TRIAL_HOURS*3600000 : now),
+      paidUntil: Timestamp.fromMillis(0),
     });
+    if(withTrial){
+      batch.set(db.collection('trials').doc(currentUser.uid), { clubId, email: currentUser.email, createdAt: now });
+    }
+    await batch.commit();
+    trialAlreadyUsed = true;
     await db.collection('clubs').doc(clubId).collection('members').doc(currentUser.uid).set({
       email: currentUser.email, role: 'owner', joinedAt: Date.now(),
     });
@@ -401,18 +455,16 @@ function renderClubSetupScreen(){
   }
 
   // clubSetupMode === 'create'
-  if(accessStatus === null || accessStatus === 'checking'){
-    checkAccessStatus();
-    app.appendChild(authCard(`<p style="text-align:center;color:var(--muted);font-size:13.5px;">Comprobando tu acceso…</p>`));
-    return;
-  }
-  if(accessStatus === 'expired'){
-    renderPaywallScreen();
+  if(trialAlreadyUsed === null){
+    checkTrialAlreadyUsed();
+    app.appendChild(authCard(`<p style="text-align:center;color:var(--muted);font-size:13.5px;">Un momento…</p>`));
     return;
   }
   const card = authCard(`
     <div class="auth-section-title">Crea tu club</div>
-    ${accessStatus === 'trial' ? `<div class="trial-badge">Prueba gratuita: te quedan ${trialDaysLeft} día${trialDaysLeft===1?'':'s'}</div>` : ''}
+    ${trialAlreadyUsed
+      ? `<div class="trial-badge trial-badge-bad">Ya usaste tu prueba gratuita: este club se creará sin prueba y tendrás que activarlo (${PRICE_TEXT}).</div>`
+      : `<div class="trial-badge">Tu club tendrá ${TRIAL_HOURS} horas de prueba gratis, sin tarjeta.</div>`}
     <div class="form">
       <div><label>Nombre del club</label><input type="text" id="new-club-name" placeholder="Ej. CH Martorell"></div>
     </div>
@@ -729,12 +781,11 @@ function renderClubPanelModal(box){
         </div>
       ` : ''}
     </div>
-    ${isClubFounder() && ['trial','active','expired'].includes(accessStatus) ? `
-      <div class="auth-section-title" style="margin-top:10px;">Suscripción</div>
-      ${accessStatus==='trial' ? `<div class="trial-badge${trialDaysLeft<=5?' trial-badge-bad':''}">Prueba gratuita: te quedan ${trialDaysLeft} día${trialDaysLeft===1?'':'s'}</div>` : ''}
-      ${accessStatus==='active' ? `<div class="trial-badge trial-badge-ok">Suscripción activa ✓</div>` : ''}
-      ${accessStatus==='expired' ? `<div class="trial-badge trial-badge-bad">Tu prueba gratuita ha terminado</div>` : ''}
-      ${accessStatus!=='active' ? `<button class="btn btn-accent btn-block btn-small" id="panel-subscribe" type="button">Suscribirme · 29€/temporada</button>` : ''}
+    ${['trial','active'].includes(accessStatus) ? `
+      <div class="auth-section-title" style="margin-top:10px;">Temporada</div>
+      ${accessStatus==='trial' ? `<div class="trial-badge${trialIsEnding()?' trial-badge-bad':''}">Prueba gratuita: quedan ${trialLeftText()}</div>` : ''}
+      ${accessStatus==='active' ? `<div class="trial-badge trial-badge-ok">Activo hasta el ${new Date(currentClub.paidUntil).toLocaleDateString('es-ES')} ✓</div>` : ''}
+      ${accessStatus==='trial' && isClubFounder() ? `<a class="btn btn-accent btn-block btn-small" href="${contactMailto()}">Activar temporada · ${PRICE_TEXT}</a>` : ''}
     ` : ''}
     <div class="auth-section-title" style="margin-top:10px;">Código de invitación</div>
     <div class="invite-code-box">${escapeHtml(currentClub.code||'—')}</div>
@@ -753,8 +804,6 @@ function renderClubPanelModal(box){
   `;
   box.querySelector('#club-panel-close').addEventListener('click', ()=>{ modal=null; render(); });
   box.querySelector('#club-logout').addEventListener('click', logOut);
-  const subBtn = box.querySelector('#panel-subscribe');
-  if(subBtn) subBtn.addEventListener('click', startCheckout);
   const adminBtn = box.querySelector('#admin-open');
   if(adminBtn) adminBtn.addEventListener('click', ()=>{ modal={type:'adminCategories', data:{}}; render(); });
   const logoBtn = box.querySelector('#club-logo-btn');
@@ -777,6 +826,7 @@ function render(){
   }
   if(!currentUser){ renderAuthScreen(); return; }
   if(!currentClub){ renderClubSetupScreen(); return; }
+  if(accessStatus === 'expired'){ renderExpiredScreen(); return; }
   renderApp();
 }
 

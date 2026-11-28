@@ -141,24 +141,22 @@ function zoneTotals(matches, keeperId){
   });
   return z;
 }
-// Dibujo de la portería con los datos de cada zona (paradas / tiros y %)
-function goalMapHtml(zones, title){
+// Dibujo de la portería "Dónde le tiran": en cada zona, tiros totales y debajo paradas (P) y goles (G).
+// Naranja = más paradas que goles · rojo = más goles que paradas · vacía = ningún tiro.
+function goalMapHtml(zones, scope){
   const total = zones.reduce((a,z)=>a+z.saves+z.goals, 0);
-  if(total === 0) return '';
-  const totalSaves = zones.reduce((a,z)=>a+z.saves, 0);
   return `
     <div class="goalmap-wrap">
-      <div class="goalmap-title">${title} <span>${totalSaves}/${total} parados · ${Math.round(totalSaves*100/total)}%</span></div>
+      <div class="goalmap-title">Dónde le tiran${scope ? ' · ' + scope : ''} (${total} tiro${total===1?'':'s'})</div>
       <div class="goal-frame goal-frame-map">
         ${zones.map((z,i)=>{
           const shots = z.saves + z.goals;
-          if(!shots) return `<div class="goal-cell goal-cell-empty"></div>`;
-          const pct = Math.round(z.saves*100/shots);
-          const cls = pct >= 50 ? 'goal-cell-good' : 'goal-cell-bad';
-          return `<div class="goal-cell ${cls}" title="${ZONE_NAMES[i]}"><b>${pct}%</b><small>${z.saves}/${shots}</small></div>`;
+          if(!shots) return `<div class="goal-cell goal-cell-empty" title="${ZONE_NAMES[i]}"></div>`;
+          const cls = z.goals > z.saves ? 'goal-cell-bad' : 'goal-cell-good';
+          return `<div class="goal-cell ${cls}" title="${ZONE_NAMES[i]}"><b>${shots}</b><small>${z.saves}P · ${z.goals}G</small></div>`;
         }).join('')}
       </div>
-      <div class="goalmap-legend"><span class="lg-good"></span>Más paradas que goles <span class="lg-bad"></span>Más goles que paradas</div>
+      <div class="goalmap-legend">P = parada · G = gol encajado · naranja: más paradas, rojo: más goles</div>
     </div>`;
 }
 

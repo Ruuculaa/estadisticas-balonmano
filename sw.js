@@ -1,11 +1,12 @@
 // Service worker minimo: cachea los archivos de la app (HTML/CSS/JS/iconos) para que cargue
 // mas rapido y de forma mas fiable. Nunca cachea Firestore ni ninguna llamada a una API:
 // solo se activa para peticiones al propio dominio de la app.
-const CACHE_NAME = 'balonmano-stats-multiclub-v10';
+const CACHE_NAME = 'balonmano-stats-multiclub-v11';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/css/style.css',
+  '/css/extras.css',
   '/js/app-core.js',
   '/js/app-stats.js',
   '/js/app-clock.js',

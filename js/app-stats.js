@@ -89,6 +89,79 @@ function setPlayedMinutesDirect(match, playerId, minutes, silent){
   if(!silent) render();
 }
 
+// ---- Portería: dónde entran los goles del rival y dónde para la portera ----
+// La portería se divide en 9 zonas (3x3), numeradas así vistas desde el campo:
+//   0 1 2   (arriba: izquierda, centro, derecha)
+//   3 4 5   (medio)
+//   6 7 8   (abajo)
+// Cada tiro se guarda en match.shotLog = [{kind:'goal'|'save', keeperId, zone, statKey, elapsedMs, ts}]
+const ZONE_NAMES = ['Arriba izquierda','Arriba centro','Arriba derecha','Medio izquierda','Centro','Medio derecha','Abajo izquierda','Abajo centro','Abajo derecha'];
+
+function isGoalkeeper(p){ return !!p && p.role !== 'entrenador' && p.position === 'Portero'; }
+
+// Portera que está en pista ahora mismo (o la única portera de la plantilla), para apuntarle los goles del rival
+function currentKeeperId(match){
+  const gks = playersOfCategory(match.categoria).filter(isGoalkeeper);
+  const onCourt = gks.find(p => (match.onCourt||[]).includes(p.id));
+  if(onCourt) return onCourt.id;
+  return gks.length === 1 ? gks[0].id : null;
+}
+function addShot(match, entry){
+  if(!match.shotLog) match.shotLog = [];
+  match.shotLog.push({ ...entry, elapsedMs: clockElapsedMs(match), ts: Date.now() });
+  saveState();
+}
+// Al restar un gol o una parada, se quita también el último tiro de ese tipo (si lo había)
+function removeLastShot(match, kind, keeperId, statKey){
+  if(!match.shotLog) return;
+  for(let i = match.shotLog.length - 1; i >= 0; i--){
+    const e = match.shotLog[i];
+    if(e.kind !== kind) continue;
+    if(keeperId !== undefined && e.keeperId !== keeperId) continue;
+    if(statKey && e.statKey && e.statKey !== statKey) continue;
+    match.shotLog.splice(i, 1);
+    return;
+  }
+}
+// Abre el selector de zona. Al elegir (o saltar) se vuelve a la ventana que estaba abierta antes.
+function askShotZone(match, kind, keeperId, statKey){
+  modal = { type:'shotZone', data:{ matchId: match.id, kind, keeperId: keeperId || null, statKey: statKey || null, returnTo: modal } };
+  render();
+}
+// Totales por zona: [{saves, goals}] x 9. Si se pasa keeperId, solo los de esa portera.
+function zoneTotals(matches, keeperId){
+  const z = Array.from({length:9}, ()=>({saves:0, goals:0}));
+  matches.forEach(m=>{
+    (m.shotLog||[]).forEach(e=>{
+      if(e.zone === null || e.zone === undefined) return;
+      if(keeperId && e.keeperId !== keeperId) return;
+      if(e.kind === 'save') z[e.zone].saves++;
+      else if(e.kind === 'goal') z[e.zone].goals++;
+    });
+  });
+  return z;
+}
+// Dibujo de la portería con los datos de cada zona (paradas / tiros y %)
+function goalMapHtml(zones, title){
+  const total = zones.reduce((a,z)=>a+z.saves+z.goals, 0);
+  if(total === 0) return '';
+  const totalSaves = zones.reduce((a,z)=>a+z.saves, 0);
+  return `
+    <div class="goalmap-wrap">
+      <div class="goalmap-title">${title} <span>${totalSaves}/${total} parados · ${Math.round(totalSaves*100/total)}%</span></div>
+      <div class="goal-frame goal-frame-map">
+        ${zones.map((z,i)=>{
+          const shots = z.saves + z.goals;
+          if(!shots) return `<div class="goal-cell goal-cell-empty"></div>`;
+          const pct = Math.round(z.saves*100/shots);
+          const cls = pct >= 50 ? 'goal-cell-good' : 'goal-cell-bad';
+          return `<div class="goal-cell ${cls}" title="${ZONE_NAMES[i]}"><b>${pct}%</b><small>${z.saves}/${shots}</small></div>`;
+        }).join('')}
+      </div>
+      <div class="goalmap-legend"><span class="lg-good"></span>Más paradas que goles <span class="lg-bad"></span>Más goles que paradas</div>
+    </div>`;
+}
+
 function bumpStat(matchId, playerId, key, delta){
   const match = state.matches.find(m=>m.id===matchId);
   let s = match.stats.find(s=>s.playerId===playerId);

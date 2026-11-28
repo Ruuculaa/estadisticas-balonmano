@@ -218,7 +218,12 @@ function saveState(){
       lastAppliedJson = json;
       await ref.set({ json });
     }catch(e){
-      showToast('No se pudo guardar. Revisa tu conexión.');
+      console.error('[Balonmano Stats] Error al guardar:', e);
+      if(e && e.code === 'permission-denied'){
+        showToast('No se pudo guardar: el club no está activo o no tienes permiso.');
+      } else {
+        showToast('No se pudo guardar. Revisa tu conexión.');
+      }
     }
   }, 250);
 }

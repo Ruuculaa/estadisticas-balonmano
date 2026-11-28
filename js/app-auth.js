@@ -380,7 +380,7 @@ async function joinClubWithCode(code){
   if(!code){ authError = 'Escribe el código de invitación.'; render(); return; }
   authBusy = true; authError = ''; render();
   try{
-    const codeDoc = await db.collection('inviteCodes').doc(code).get();
+    const codeDoc = await withTimeout(db.collection('inviteCodes').doc(code).get());
     if(!codeDoc.exists){
       authBusy = false; authError = 'Ese código no existe. Revísalo con quien te lo ha dado.'; render(); return;
     }
@@ -390,9 +390,10 @@ async function joinClubWithCode(code){
     if(!alreadyMember){
       // Primero nos unimos (esto sí está permitido: solo te puedes añadir a ti mismo/a).
       // Recién entonces podemos leer los datos del club, porque las reglas exigen ya ser miembro.
-      await db.collection('clubs').doc(clubId).collection('members').doc(currentUser.uid).set({
-        email: currentUser.email, role: 'coach', joinedAt: Date.now(),
-      });
+      // El código va dentro: las reglas comprueban que es el código real de ese club
+      await withTimeout(db.collection('clubs').doc(clubId).collection('members').doc(currentUser.uid).set({
+        email: currentUser.email, role: 'coach', joinedAt: Date.now(), inviteCode: code,
+      }));
       await db.collection('users').doc(currentUser.uid).set({
         email: currentUser.email,
         clubs: firebase.firestore.FieldValue.arrayUnion({ id: clubId, name: clubName, role: 'coach' }),
@@ -403,7 +404,7 @@ async function joinClubWithCode(code){
     await selectClub(clubId);
   }catch(e){
     authBusy = false;
-    authError = 'No se pudo entrar con ese código. Revisa tu conexión.';
+    authError = friendlyDbError(e, 'entrar con ese código');
     render();
   }
 }
